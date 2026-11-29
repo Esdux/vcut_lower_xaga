@@ -30,16 +30,24 @@ jobs:
           sdkmanager "platforms;android-37" "build-tools;35.0.0" "platform-tools" || true
 
       - name: Decode signing key
-        if: ${{ secrets.SIGNING_KEY_BASE64 != '' }}
         working-directory: .
+        env:
+          KEY_B64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          STORE_PASS: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > app/keystore.jks
-          cat > app/keystore.properties <<EOF
-          storeFile=../keystore.jks
-          storePassword=${{ secrets.SIGNING_STORE_PASSWORD }}
-          keyAlias=${{ secrets.SIGNING_KEY_ALIAS }}
-          keyPassword=${{ secrets.SIGNING_KEY_PASSWORD }}
-          EOF
+          if [ -z "$KEY_B64" ]; then
+            echo "no signing secrets configured; release falls back to debug key"
+            exit 0
+          fi
+          echo "$KEY_B64" | base64 -d > app/keystore.jks
+          {
+            echo "storeFile=keystore.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > app/keystore.properties
 
       - name: Assemble release (R8)
         run: |
