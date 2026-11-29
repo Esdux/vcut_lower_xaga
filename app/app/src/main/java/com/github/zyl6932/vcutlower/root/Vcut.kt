@@ -105,7 +105,7 @@ object Vcut {
         sed -n 's/^\([A-Z_]*\)=\([^ #]*\).*/cfg.\1=\2/p' $CFG 2>/dev/null
         [ -d $LOCK ] && echo "reloading=1"
         [ -f $TURBO_STATE ] && sed 's/^/tc=/' $TURBO_STATE
-        pgrep -f vcut_turbo.sh >/dev/null && echo "tc_alive=1"
+        find $TURBO_STATE -mmin -1 2>/dev/null | grep -q . && echo "tc_alive=1"
         tail -4 $DATA/boot.log 2>/dev/null | sed 's/^/log=/'
         cat $DATA/unlock.log $DATA/unlock.cur 2>/dev/null | sed 's/^/ul=/'
     """.trimIndent()
@@ -121,7 +121,11 @@ object Vcut {
     suspend fun status(): Status = statusNow().also { last = it }
 
     private suspend fun statusNow(): Status {
-        val r = RootShell.run(STATUS_SCRIPT) ?: return Status(root = false)
+        val t0 = System.currentTimeMillis()
+        val r = RootShell.run(STATUS_SCRIPT)
+        val ms = System.currentTimeMillis() - t0
+        if (ms >= 1500) android.util.Log.w("VcutRoot", "status slow: " + ms + "ms")
+        if (r == null) return Status(root = false)
         val p = HashMap<String, String>()
         val bat = HashMap<String, String>()
         val fg = HashMap<String, String>()

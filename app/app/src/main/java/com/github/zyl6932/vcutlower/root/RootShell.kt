@@ -83,6 +83,7 @@ object RootShell {
     suspend fun run(script: String): Result? = withContext(Dispatchers.IO) {
         lock.withLock {
             var p: Process? = null
+            val t0 = System.currentTimeMillis()
             try {
                 p = ProcessBuilder("su", "-c", "( $script\n) 2>&1")
                     .redirectErrorStream(true)
@@ -90,9 +91,12 @@ object RootShell {
                 val out = p.inputStream.bufferedReader().readText()
                 val code = p.waitFor()
                 granted = true
+                val ms = System.currentTimeMillis() - t0
+                android.util.Log.i("VcutRoot", "su -c ok code=" + code + " ms=" + ms + " out=" + out.length)
                 Result(code, out.trimEnd())
             } catch (e: Exception) {
-                android.util.Log.w("VcutRoot", "su -c failed: " + e.javaClass.name + " " + e.message)
+                val ms = System.currentTimeMillis() - t0
+                android.util.Log.w("VcutRoot", "su -c failed after " + ms + "ms: " + e.javaClass.name + " " + e.message)
                 runCatching { p?.destroy() }
                 granted = false
                 null

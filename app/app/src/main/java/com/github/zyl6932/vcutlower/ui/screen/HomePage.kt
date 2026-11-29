@@ -115,7 +115,7 @@ fun HomePage(
                     Health.RUNNING -> "运行中"
                 }
                 val lineTwo = when {
-                    !checked -> "正在检查…"
+                    !checked -> "正在检查…（首次读取稍慢，请稍候）"
                     h == Health.NO_ROOT -> "请在 KernelSU 管理器 → 超级用户 中允许本应用"
                     h == Health.NOT_INSTALLED -> "请先在 KernelSU 中刷入 vcut_lower 模块"
                     h == Health.DISABLED -> "开机不稳定已自动停用，可在「设置」中重新加载"
