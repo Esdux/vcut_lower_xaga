@@ -27,12 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.zyl6932.vcutlower.root.RootShell
 import com.github.zyl6932.vcutlower.root.Vcut
 import com.github.zyl6932.vcutlower.root.Unlock
 import com.github.zyl6932.vcutlower.root.Vcut.Health
@@ -55,6 +57,8 @@ fun HomePage(
     isBlurEnabled: Boolean,
     extraBottomPadding: Dp,
     onRefresh: () -> Unit,
+    authorizing: Boolean = false,
+    onRequestRoot: () -> Unit = {},
 ) {
     // 设备信息三行取自 HyperMusicCover 首页：只问一次，不随刷新重算
     val context = LocalContext.current
@@ -73,14 +77,21 @@ fun HomePage(
         extraBottomPadding = extraBottomPadding,
     ) {
         item(key = "status") {
+            val h = status.health
+            // 只有 root 缺失时整张卡可点：点一下重新请求授权（Magisk 会弹超级用户对话框）
+            val rootHint = when (RootShell.provider) {
+                "Magisk" -> "点按此处：在 Magisk 的超级用户弹窗中点「允许」"
+                "KernelSU" -> "点按此处：在 KernelSU 管理器 → 超级用户 中允许本应用"
+                else -> "点按此处重新请求 root 授权"
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .firstCard()
+                    .then(if (h == Health.NO_ROOT) Modifier.clickable { onRequestRoot() } else Modifier)
             ) {
                 val darkTheme = isInDarkTheme()
                 val dynamicColor = MiuixTheme.isDynamicColor
-                val h = status.health
                 // 观测模式与等待校验不是故障，和运行中一样用绿卡，只是字不同
                 val ok = h == Health.RUNNING || h == Health.PROBE || h == Health.WAITING || h == Health.RELOADING
                 val statusColor = if (!ok) {
@@ -115,9 +126,12 @@ fun HomePage(
                     Health.RUNNING -> "运行中"
                 }
                 val lineTwo = when {
-                    !checked -> "正在检查…（首次读取稍慢，请稍候）"
-                    h == Health.NO_ROOT -> "请在 KernelSU 管理器 → 超级用户 中允许本应用"
-                    h == Health.NOT_INSTALLED -> "请先在 KernelSU 中刷入 vcut_lower 模块"
+                    authorizing -> "正在等待授权结果，请在系统弹窗中点「允许」"
+                    !checked -> "正在检查…"
+                    h == Health.NO_ROOT && RootShell.lastFail == RootShell.Fail.NO_SU ->
+                        "本机没有 su：设备未 root，或 root 管理器未安装"
+                    h == Health.NO_ROOT -> rootHint
+                    h == Health.NOT_INSTALLED -> "请先在 KernelSU / Magisk 中刷入 vcut_lower 模块"
                     h == Health.DISABLED -> "开机不稳定已自动停用，可在「设置」中重新加载"
                     h == Health.RELOADING -> "约需 30~90 秒，完成后自动刷新"
                     h == Health.NOT_LOADED -> "可在「设置」中重新加载"

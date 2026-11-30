@@ -24,8 +24,8 @@ android {
         applicationId = "com.github.zyl6932.vcutlower"
         minSdk = 31
         targetSdk = 37
-        versionCode = 19001
-        versionName = "1.9.1"
+        versionCode = 19002
+        versionName = "1.9.2"
     }
 
     signingConfigs {

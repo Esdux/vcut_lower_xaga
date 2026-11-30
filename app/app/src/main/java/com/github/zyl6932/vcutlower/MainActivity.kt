@@ -220,7 +220,12 @@ private fun MainScreen(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
-                    0 -> HomePage(status, holder.checked, isBlurEnabled, navBarHeight, onRefresh = holder.refresh)
+                    0 -> HomePage(
+                        status, holder.checked, isBlurEnabled, navBarHeight,
+                        onRefresh = holder.refresh,
+                        authorizing = holder.authorizing,
+                        onRequestRoot = holder.requestRoot,
+                    )
                     1 -> FeaturesPage(status, isBlurEnabled, navBarHeight)
                     2 -> SettingsPage(status, isBlurEnabled, navBarHeight, onChanged = holder.refresh)
                     3 -> AboutPageContent(

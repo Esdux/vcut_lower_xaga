@@ -45,6 +45,33 @@ cp /sys/module/vcut_lower/parameters/* "$TMP/" 2>/dev/null
   cat /sys/class/power_supply/usb/thermal_remove 2>/dev/null
 } > "$TMP/kernel.txt"
 
+# ---- root 授权链路：这一组是排查「操作失败，请检查 root 权限」的唯一证据源 ----
+{
+  echo "== su 探测 =="
+  echo "which_su=$(command -v su)"
+  echo "su_v=$(su -v 2>&1 | head -1)"
+  echo "id_u=$(id -u)"
+  echo "== root 管理器 =="
+  for d in /data/adb/magisk /data/adb/ksu /data/adb/ap /data/adb/ksud; do
+    [ -e "$d" ] && echo "$d 存在"
+  done
+  echo "magisk_v=$(magisk -v 2>/dev/null)"
+  echo "ksu_v=$(cat /data/adb/ksu/version 2>/dev/null)"
+  echo "== 模块目录 =="
+  ls -l /data/adb/modules/vcut_lower 2>&1 | head -25
+  cat /data/adb/modules/vcut_lower/module.prop 2>/dev/null
+  echo "== 应用 uid =="
+  pm list packages -U 2>/dev/null | grep -i vcutlower
+  echo "== KSU 授权文件 =="
+  ls -l /data/adb/ksu/.allowlist 2>&1
+  echo "== 系统 =="
+  echo "release=$(getprop ro.build.version.release) sdk=$(getprop ro.build.version.sdk)"
+  echo "miui=$(getprop ro.miui.ui.version.name)"
+} > "$TMP/root.txt" 2>&1
+
+logcat -d -v time 2>/dev/null | grep -E 'VcutRoot|vcutlower' | tail -200 > "$TMP/root.log"
+dmesg 2>/dev/null | grep -E 'avc.*(vcutlower|vcut_lower)' | tail -60 > "$TMP/avc.txt"
+
 TS=$(date +%Y%m%d_%H%M%S)
 tar -czf "$OUTDIR/vcut_diag_xaga_$TS.tar.gz" -C "$TMP" . 2>/dev/null
 rm -rf "$TMP"

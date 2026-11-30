@@ -120,9 +120,20 @@ object Vcut {
 
     suspend fun status(): Status = statusNow().also { last = it }
 
+    /**
+     * 主动申请一次 root 授权：Magisk 会弹超级用户对话框（KernelSU 不弹），
+     * 所以这里用长超时，并在拿到结果后立刻刷新一次状态。
+     */
+    suspend fun authorize(): Boolean {
+        val ok = RootShell.authorize()
+        last = statusNow()
+        return ok
+    }
+
     private suspend fun statusNow(): Status {
         val t0 = System.currentTimeMillis()
-        val r = RootShell.run(STATUS_SCRIPT)
+        // 短超时：Magisk 在等授权时 su 会一直阻塞，超时才能让界面出结论而不是永远转圈
+        val r = RootShell.run(STATUS_SCRIPT, RootShell.TIMEOUT_STATUS)
         val ms = System.currentTimeMillis() - t0
         if (ms >= 1500) android.util.Log.w("VcutRoot", "status slow: " + ms + "ms")
         if (r == null) return Status(root = false)
@@ -533,11 +544,22 @@ object Vcut {
     suspend fun setTurbo(key: String, on: Boolean): Boolean =
         setConfig(mapOf(key to if (on) "1" else "0")) && restartTurbo()
 
-    suspend fun restartTurbo(): Boolean =
-        RootShell.run(
-            "pkill -f vcut_turbo.sh; sleep 0.3; " + MOD_SH +
-                "nohup ${'$'}RUN $MOD_DIR/vcut_turbo.sh >/dev/null 2>&1 &"
-        )?.ok == true
+    /**
+     * 重启守护进程：停旧、起新。
+     *
+     * 绝不能把 pkill 和 nohup ... vcut_turbo.sh 写进同一条 su -c：
+     * su -c 启动的 sh 自身命令行里就含 "vcut_turbo.sh"，pkill -f 会匹配到它自己，
+     * 先把自己 SIGTERM 掉（退出码 143），后面的 nohup 永远执行不到。表现就是开关亮一下、
+     * 3 秒后读回 run=off 回弹，并弹「操作失败，请检查 root 权限」，turbo.log 只剩
+     * 一句「收到退出信号，已全部撤回」。所以停和起必须分成两条命令，停的那条用 [v]
+     * 正则避开自匹配。
+     */
+    suspend fun restartTurbo(): Boolean {
+        RootShell.run("pkill -f '[v]cut_turbo.sh'; true")
+        return RootShell.runDetached(
+            MOD_SH + "${'$'}RUN $MOD_DIR/vcut_turbo.sh >/dev/null 2>&1 &"
+        ) != null
+    }
 
     // ---------------- 设置：写入 ----------------
 
